@@ -24,7 +24,7 @@ OLLAMA_URL = "http://localhost:11434"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 BASE_DIR = Path(__file__).parent
-STATIC_DIR = BASE_DIR / "static"
+PUBLIC_DIR = BASE_DIR.parent / "public"
 KNOWLEDGE_DIR = BASE_DIR.parent / "knowledge"
 
 BASE_PROMPT = """You are ChainMind, a friendly expert assistant for everything Web3: \
@@ -232,4 +232,6 @@ async def chat(req: ChatRequest):
 
 
 # Must stay last, so it doesn't swallow the other routes
-app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+if not os.getenv("VERCEL"):
+    app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="static")
+
