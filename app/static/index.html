@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChainMind</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<style>
+:root{--bg:#0f1115;--panel:#161922;--panel2:#1e2230;--text:#e8eaf0;--muted:#8b91a3;--accent:#f5b73b;--border:#262b3a}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;cursor:pointer}
+#sidebar{width:260px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px;gap:10px}
+#newBtn{background:var(--accent);color:#1a1a1a;border:0;border-radius:10px;padding:10px;font-weight:600}
+#chatList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;color:var(--muted);cursor:pointer;font-size:14px}
+.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item:hover,.item.active{background:var(--panel2);color:var(--text)}
+.del{background:none;border:0;color:var(--muted);opacity:0}
+.item:hover .del{opacity:1}
+.foot{font-size:12px;color:var(--muted)}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{display:none;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;gap:10px}
+header button{background:none;border:0;color:var(--text);font-size:20px}
+#messages{flex:1;overflow-y:auto;padding:24px 16px}
+.row{display:flex;max-width:760px;margin:0 auto 18px}
+.row.user{justify-content:flex-end}
+.bubble{padding:12px 16px;border-radius:14px;line-height:1.6;max-width:100%;overflow-wrap:anywhere}
+.user .bubble{background:var(--panel2);white-space:pre-wrap}
+.assistant .bubble{background:transparent;padding-left:0}
+.bubble p{margin:0 0 10px}
+.bubble pre{background:#0a0c10;padding:12px;border-radius:8px;overflow-x:auto}
+.bubble code{background:#0a0c10;padding:2px 5px;border-radius:4px;font-size:.9em}
+.bubble pre code{padding:0}
+.dots{color:var(--muted)}
+.welcome{max-width:640px;margin:12vh auto 0;text-align:center}
+.welcome h1{font-size:36px;margin:0 0 8px;color:var(--accent)}
+.welcome p{color:var(--muted)}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
+.chip{background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:12px;padding:14px;text-align:left}
+.chip:hover{border-color:var(--accent)}
+#form{max-width:760px;width:100%;margin:0 auto;padding:0 16px;display:flex;gap:8px;align-items:flex-end}
+#input{flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:14px;font:inherit;max-height:180px;outline:none}
+#input:focus{border-color:var(--accent)}
+#sendBtn{background:var(--accent);color:#1a1a1a;border:0;border-radius:12px;padding:14px 18px;font-weight:600}
+.note{text-align:center;font-size:12px;color:var(--muted);padding:8px 16px 14px}
+@media(max-width:760px){
+  #sidebar{position:fixed;inset:0 auto 0 0;transform:translateX(-100%);transition:.2s;z-index:10}
+  #sidebar.open{transform:none}
+  header{display:flex}
+  .chips{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<aside id="sidebar">
+  <button id="newBtn">+ New chat</button>
+  <div id="chatList"></div>
+  <div class="foot">Runs locally on your computer</div>
+</aside>
+<main>
+  <header><button id="menuBtn">☰</button><strong>ChainMind</strong></header>
+  <div id="messages"></div>
+  <form id="form">
+    <textarea id="input" rows="1" placeholder="Ask anything about Web3..."></textarea>
+    <button id="sendBtn" type="submit">Send</button>
+  </form>
+  <div class="note">ChainMind can make mistakes. Verify important info. Not financial advice.</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'chainmind_chats';
+const SUGGESTIONS = [
+  "What is Bitcoin and how does it work?",
+  "Explain DeFi like I'm a beginner",
+  "What is a gold-backed token?",
+  "How do I keep my crypto wallet safe?"
+];
+let chats = JSON.parse(localStorage.getItem(KEY) || '[]');
+let current = null, busy = false, controller = null;
+
+const save = () => localStorage.setItem(KEY, JSON.stringify(chats));
+const getChat = () => chats.find(c => c.id === current);
+const md = t => DOMPurify.sanitize(marked.parse(t || ''));
+
+function renderSidebar() {
+  const list = $('chatList'); list.innerHTML = '';
+  chats.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'item' + (c.id === current ? ' active' : '');
+    const t = document.createElement('span'); t.textContent = c.title;
+    const x = document.createElement('button'); x.textContent = '✕'; x.className = 'del';
+    x.onclick = e => {
+      e.stopPropagation();
+      chats = chats.filter(k => k.id !== c.id);
+      if (current === c.id) current = null;
+      save(); renderSidebar(); renderMessages();
+    };
+    item.onclick = () => { current = c.id; renderSidebar(); renderMessages(); $('sidebar').classList.remove('open'); };
+    item.append(t, x); list.appendChild(item);
+  });
+}
+
+function renderMessages() {
+  const box = $('messages'); const chat = getChat(); box.innerHTML = '';
+  if (!chat || !chat.messages.length) {
+    box.innerHTML = '<div class="welcome"><h1>ChainMind</h1><p>Ask me anything about Web3: crypto, blockchains, DeFi, NFTs, wallets and more.</p><div class="chips"></div></div>';
+    SUGGESTIONS.forEach(s => {
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = s;
+      b.onclick = () => send(s); box.querySelector('.chips').appendChild(b);
+    });
+    return;
+  }
+  chat.messages.forEach(m => {
+    const row = document.createElement('div'); row.className = 'row ' + m.role;
+    const bub = document.createElement('div'); bub.className = 'bubble';
+    if (m.role === 'user') bub.textContent = m.content;
+    else bub.innerHTML = m.content ? md(m.content) : '<span class="dots">Thinking...</span>';
+    row.appendChild(bub); box.appendChild(row);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function setBtn() { $('sendBtn').textContent = busy ? 'Stop' : 'Send'; }
+
+async function send(text) {
+  text = (text || '').trim();
+  if (busy || !text) return;
+  let chat = getChat();
+  if (!chat) {
+    chat = { id: Date.now().toString(), title: text.slice(0, 40), messages: [] };
+    chats.unshift(chat); current = chat.id;
+  }
+  chat.messages.push({ role: 'user', content: text });
+  chat.messages.push({ role: 'assistant', content: '' });
+  save(); renderSidebar(); renderMessages();
+  $('input').value = ''; $('input').style.height = 'auto';
+
+  const bot = $('messages').lastElementChild.querySelector('.bubble');
+  const reply = chat.messages[chat.messages.length - 1];
+  busy = true; setBtn(); controller = new AbortController();
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: chat.messages.slice(0, -1) }),
+      signal: controller.signal
+    });
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      reply.content += dec.decode(value, { stream: true });
+      bot.innerHTML = md(reply.content);
+      $('messages').scrollTop = $('messages').scrollHeight;
+    }
+  } catch (e) {
+    if (e.name !== 'AbortError') reply.content += '\n\nConnection error. Is the server running?';
+  }
+  busy = false; controller = null; setBtn(); save(); renderMessages();
+}
+
+$('form').onsubmit = e => {
+  e.preventDefault();
+  if (busy) { controller && controller.abort(); return; }
+  send($('input').value);
+};
+$('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); }
+});
+$('input').addEventListener('input', e => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 180) + 'px';
+});
+$('newBtn').onclick = () => { current = null; renderSidebar(); renderMessages(); $('sidebar').classList.remove('open'); };
+$('menuBtn').onclick = () => $('sidebar').classList.toggle('open');
+
+renderSidebar(); renderMessages();
+</script>
+</body>
+</html>
