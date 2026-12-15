@@ -1,17 +1,28 @@
-import json
+﻿import json
 import math
+import os
 import re
 from collections import Counter
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+load_dotenv()  # reads the secret .env file on your laptop
+
+# ---------- settings (come from .env, or from Vercel when live) ----------
+PROVIDER = os.getenv("PROVIDER", "ollama").lower()  # "ollama" or "groq"
+MODEL = os.getenv(
+    "MODEL", "openai/gpt-oss-20b" if PROVIDER == "groq" else "llama3.2:3b"
+)
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 OLLAMA_URL = "http://localhost:11434"
-MODEL = "llama3.2:3b"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
 KNOWLEDGE_DIR = BASE_DIR.parent / "knowledge"
@@ -39,9 +50,9 @@ STOPWORDS = set(
     "this that with as at by be from about tell me you i can".split()
 )
 
-CHUNKS = []        # pieces of text from your files
-CHUNK_TOKENS = []  # the words of each piece
-DF = Counter()     # how many pieces contain each word
+CHUNKS = []
+CHUNK_TOKENS = []
+DF = Counter()
 AVG_LEN = 1.0
 
 
@@ -110,7 +121,75 @@ def build_system_prompt(notes):
     )
 
 
+# ---------- talking to the model ----------
+async def stream_ollama(messages):
+    payload = {
+        "model": MODEL,
+        "messages": messages,
+        "stream": True,
+        "options": {"temperature": 0.3},
+    }
+    try:
+        async with httpx.AsyncClient(timeout=None) as client:
+            async with client.stream(
+                "POST", f"{OLLAMA_URL}/api/chat", json=payload
+            ) as r:
+                async for line in r.aiter_lines():
+                    if not line:
+                        continue
+                    data = json.loads(line)
+                    if "error" in data:
+                        yield f"Ollama error: {data['error']}"
+                        return
+                    yield data.get("message", {}).get("content", "")
+    except httpx.ConnectError:
+        yield "Could not reach Ollama. Make sure it is running (open the Ollama app)."
+
+
+async def stream_groq(messages):
+    if not GROQ_API_KEY:
+        yield "The server has no GROQ_API_KEY yet. Add it to the .env file and restart."
+        return
+    headers = {"Authorization": f"Bearer {GROQ_API_KEY}"}
+    payload = {
+        "model": MODEL,
+        "messages": messages,
+        "stream": True,
+        "temperature": 0.3,
+        "max_tokens": 2000,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            async with client.stream(
+                "POST", GROQ_URL, headers=headers, json=payload
+            ) as r:
+                if r.status_code != 200:
+                    body = (await r.aread()).decode(errors="ignore")
+                    print(f"[groq error {r.status_code}] {body[:300]}")
+                    if r.status_code == 429:
+                        yield "I'm getting too many questions right now. Please try again in a minute."
+                    elif r.status_code == 401:
+                        yield "The Groq key was rejected. Check GROQ_API_KEY in your settings."
+                    else:
+                        yield f"Groq error ({r.status_code}). Look at the server terminal for details."
+                    return
+                async for line in r.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    data = line[6:]
+                    if data == "[DONE]":
+                        break
+                    choices = json.loads(data).get("choices") or []
+                    if choices:
+                        piece = choices[0].get("delta", {}).get("content")
+                        if piece:
+                            yield piece
+    except httpx.HTTPError:
+        yield "Could not reach Groq. Check your internet connection."
+
+
 load_knowledge()
+print(f"Provider: {PROVIDER}, model: {MODEL}")
 
 app = FastAPI(title="ChainMind")
 
@@ -124,6 +203,16 @@ class ChatRequest(BaseModel):
     messages: list[Message]
 
 
+@app.get("/health")
+async def health():
+    return {
+        "provider": PROVIDER,
+        "model": MODEL,
+        "groq_key_set": bool(GROQ_API_KEY),
+        "pieces": len(CHUNKS),
+    }
+
+
 @app.get("/reload")
 async def reload_knowledge():
     pieces, files = load_knowledge()
@@ -134,35 +223,12 @@ async def reload_knowledge():
 async def chat(req: ChatRequest):
     history = [m.model_dump() for m in req.messages][-12:]
     user_msgs = [m["content"] for m in history if m["role"] == "user"]
-    query = " ".join(user_msgs[-2:])  # last two questions, so follow-ups still work
+    query = " ".join(user_msgs[-2:])
     notes = search(query)
     print(f"[search] {query[:60]!r} -> {[c['title'] for c in notes]}")
     messages = [{"role": "system", "content": build_system_prompt(notes)}] + history
-
-    async def stream():
-        payload = {
-            "model": MODEL,
-            "messages": messages,
-            "stream": True,
-            "options": {"temperature": 0.3},
-        }
-        try:
-            async with httpx.AsyncClient(timeout=None) as client:
-                async with client.stream(
-                    "POST", f"{OLLAMA_URL}/api/chat", json=payload
-                ) as r:
-                    async for line in r.aiter_lines():
-                        if not line:
-                            continue
-                        data = json.loads(line)
-                        if "error" in data:
-                            yield f"Ollama error: {data['error']}"
-                            return
-                        yield data.get("message", {}).get("content", "")
-        except httpx.ConnectError:
-            yield "Could not reach Ollama. Make sure it is running (open the Ollama app)."
-
-    return StreamingResponse(stream(), media_type="text/plain")
+    stream = stream_groq(messages) if PROVIDER == "groq" else stream_ollama(messages)
+    return StreamingResponse(stream, media_type="text/plain")
 
 
 # Must stay last, so it doesn't swallow the other routes
