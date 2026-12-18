@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0d12">
+<meta name="theme-color" content="#ffffff">
 <meta name="description" content="ChainMind: an AI assistant for Web3. Ask about crypto, blockchains, DeFi, wallets, stablecoins and the companies behind them.">
 <title>ChainMind | Ask anything about Web3</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23f5b73b'/><text x='16' y='23' font-size='20' text-anchor='middle' font-family='Arial' font-weight='700' fill='%230b0d12'>C</text></svg>">
@@ -11,8 +11,8 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <style>
 :root{
-  --bg:#0b0d12; --panel:#11141b; --panel2:#1a1e29; --text:#e9ebf2; --muted:#8e95a8;
-  --accent:#f5b73b; --accent2:#ffd27a; --border:#252a38; --radius:14px;
+  --bg:#ffffff; --panel:#f6f7f9; --panel2:#eceef3; --text:#111111; --muted:#5f6675;
+  --accent:#f5b73b; --accent2:#7f5600; --accent-hover:#e6a521; --border:#e1e4ea; --radius:14px;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -41,7 +41,7 @@ body{display:flex; height:100vh; height:100dvh}
 .primary{
   background:var(--accent); color:#1a1405; border:0; border-radius:12px; padding:11px 14px; font-weight:700;
 }
-.primary:hover{background:var(--accent2)}
+.primary:hover{background:var(--accent-hover)}
 .label{font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); padding:6px 6px 0}
 #chatList{flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:2px; min-height:0}
 .empty{color:var(--muted); font-size:14px; padding:8px 6px}
@@ -53,7 +53,7 @@ body{display:flex; height:100vh; height:100dvh}
 .item:hover,.item.active{background:var(--panel2); color:var(--text)}
 .del{background:none; border:0; color:var(--muted); opacity:0; padding:2px 6px; border-radius:6px}
 .item:hover .del,.item:focus-within .del{opacity:1}
-.del:hover{color:#ff7a7a}
+.del:hover{color:#d93025}
 .sbfoot p{margin:8px 4px 0; font-size:12px; color:var(--muted); line-height:1.4}
 .ghost{background:none; border:1px solid var(--border); border-radius:10px; padding:8px 12px; color:var(--muted); width:100%; font-size:14px}
 .ghost:hover{color:var(--text); border-color:var(--muted)}
@@ -102,12 +102,12 @@ main{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
 .bubble ul,.bubble ol{margin:0 0 12px; padding-left:22px}
 .bubble li{margin:4px 0}
 .bubble li::marker{color:var(--accent)}
-.bubble strong{color:#fff}
+.bubble strong{color:var(--text)}
 .bubble a{color:var(--accent2)}
 .bubble hr{border:0; border-top:1px solid var(--border); margin:16px 0}
-.bubble blockquote{margin:0 0 12px; padding:6px 14px; border-left:3px solid var(--accent); color:var(--muted); background:rgba(255,255,255,.02); border-radius:0 8px 8px 0}
-.bubble code{background:#07090d; padding:2px 6px; border-radius:6px; font-size:.9em; font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.bubble pre{background:#07090d; padding:14px; border-radius:12px; overflow-x:auto; border:1px solid var(--border); margin:0 0 12px}
+.bubble blockquote{margin:0 0 12px; padding:6px 14px; border-left:3px solid var(--accent); color:var(--muted); background:rgba(0,0,0,.03); border-radius:0 8px 8px 0}
+.bubble code{background:#eef0f4; padding:2px 6px; border-radius:6px; font-size:.9em; font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.bubble pre{background:#f1f3f7; padding:14px; border-radius:12px; overflow-x:auto; border:1px solid var(--border); margin:0 0 12px}
 .bubble pre code{padding:0; background:none}
 
 /* tables: scroll sideways on small screens instead of breaking the page */
@@ -116,7 +116,7 @@ main{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
 .bubble th,.bubble td{padding:10px 14px; text-align:left; vertical-align:top; border-bottom:1px solid var(--border)}
 .bubble th{background:var(--panel2); color:var(--accent2); font-weight:600; white-space:nowrap}
 .bubble tr:last-child td{border-bottom:0}
-.bubble tbody tr:nth-child(even){background:rgba(255,255,255,.025)}
+.bubble tbody tr:nth-child(even){background:rgba(0,0,0,.03)}
 
 .actions{margin-top:8px; display:flex; gap:6px}
 .actions button{background:none; border:1px solid var(--border); color:var(--muted); border-radius:8px; padding:4px 10px; font-size:13px}
@@ -144,7 +144,7 @@ main{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
   flex:none; width:42px; height:42px; border-radius:50%; border:0; background:var(--accent); color:#1a1405;
   display:grid; place-items:center; transition:opacity .15s, background .15s;
 }
-#sendBtn:hover:not(:disabled){background:var(--accent2)}
+#sendBtn:hover:not(:disabled){background:var(--accent-hover)}
 #sendBtn:disabled{opacity:.35; cursor:default}
 .note{max-width:780px; margin:8px auto 0; text-align:center; font-size:12px; color:var(--muted); line-height:1.4}
 
@@ -155,7 +155,7 @@ main{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
   #topbar{display:flex}
   #sidebar{
     position:fixed; inset:0 auto 0 0; width:min(84vw,300px); z-index:30;
-    transform:translateX(-102%); transition:transform .22s ease; box-shadow:0 0 40px rgba(0,0,0,.5);
+    transform:translateX(-102%); transition:transform .22s ease; box-shadow:0 0 40px rgba(0,0,0,.15);
   }
   body.sb-open #sidebar{transform:none}
   body.sb-open #overlay{display:block; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:20}
@@ -176,7 +176,7 @@ main{flex:1; min-width:0; display:flex; flex-direction:column; height:100%}
 @media (hover:none){ .del{opacity:.7} }
 @media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important} }
 ::-webkit-scrollbar{width:8px; height:8px}
-::-webkit-scrollbar-thumb{background:#2b3144; border-radius:8px}
+::-webkit-scrollbar-thumb{background:#cfd3dc; border-radius:8px}
 </style>
 </head>
 <body>
@@ -426,3 +426,4 @@ renderSidebar(); renderMessages(); setBtn();
 </script>
 </body>
 </html>
+
