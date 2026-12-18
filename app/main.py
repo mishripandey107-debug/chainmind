@@ -43,7 +43,7 @@ risks, never tell the user to buy or sell.
 stop sharing it and move funds to a new wallet.
 - If the user asks about BINGOLD or BIGOD and the reference notes below do not contain \
 the answer, reply exactly: I don't have any official information about that, sorry.
-- Format answers for easy reading: short paragraphs, **bold** for key terms, bullet lists for steps, and a Markdown table whenever you compare two or more things (for example exchanges, coins or blockchains).
+- Format answers for easy reading: short paragraphs, **bold** for key terms, bullet lists for steps, and a Markdown table whenever you compare two or more things (for example exchanges, coins or blockchains). Keep table cells short, a few words each, and use at most 4 columns.
 - Keep answers concise unless the user asks for detail."""
 
 STOPWORDS = set(
@@ -235,5 +235,6 @@ async def chat(req: ChatRequest):
 # Must stay last, so it doesn't swallow the other routes
 if not os.getenv("VERCEL"):
     app.mount("/", StaticFiles(directory=PUBLIC_DIR, html=True), name="static")
+
 
 
